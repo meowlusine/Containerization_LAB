@@ -5,6 +5,8 @@ services:
     image: postgres:16-alpine@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
     restart: unless-stopped
     stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-delivery}
       POSTGRES_USER: ${POSTGRES_USER:-delivery}
@@ -12,7 +14,6 @@ services:
     secrets:
       - source: postgres_password
         target: postgres_password
-        mode: 0444
     volumes:
       - ./db/init/001-schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
       - pgdata:/var/lib/postgresql/data
@@ -38,6 +39,14 @@ services:
       args:
         APP_VERSION: ${APP_VERSION:-0.1.0-dev}
         GIT_SHA: ${GIT_SHA:-local}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     stop_grace_period: 10s
     environment:
@@ -50,7 +59,6 @@ services:
     secrets:
       - source: postgres_password
         target: postgres_password
-        mode: 0444
     expose:
       - "8000"
     networks:
@@ -73,6 +81,16 @@ services:
 
   proxy:
     image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:8059701048a6cc7d64e8ab2812a44be70161bfa9ecfc01d69e95b8ff2a648705
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=32m
+      - /var/run:rw,noexec,nosuid,nodev,size=8m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     stop_grace_period: 5s
     ports:
